@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LedgerSync – Invoice to TallyPrime</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f3f5f2;--sf:#fff;--ink:#10231f;--mu:#5b6b66;--ln:#dbe2dd;--pr:#0f5c4d;--prt:#fff;--ac:#e0a100;--rd:#c0362c;--gn:#16794a;--sub:#eaf0ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1513;--sf:#131f1c;--ink:#e8f0ec;--mu:#93a59e;--ln:#243630;--pr:#3ec9a7;--prt:#07211b;--ac:#f0b429;--rd:#ef7468;--gn:#4fd49a;--sub:#182824;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1513;--sf:#131f1c;--ink:#e8f0ec;--mu:#93a59e;--ln:#243630;--pr:#3ec9a7;--prt:#07211b;--ac:#f0b429;--rd:#ef7468;--gn:#4fd49a;--sub:#182824;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 'Instrument Sans',system-ui,sans-serif}
+h1,h2,h3{font-family:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;margin:0;letter-spacing:-.02em;line-height:1.1}
+a{color:inherit}button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;font-weight:600}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:16px 0}
+.logo{font:800 20px 'Bricolage Grotesque',sans-serif;display:flex;align-items:center;gap:8px;cursor:pointer}
+.logo i{width:26px;height:26px;border-radius:7px;background:var(--pr);display:grid;place-items:center;color:var(--prt);font-style:normal;font-size:14px}
+.btn{border:1px solid var(--ln);background:var(--sf);border-radius:9px;padding:9px 16px;font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--pr)}.btn.p{background:var(--pr);color:var(--prt);border-color:var(--pr)}.btn.d{color:var(--rd)}.btn.sm{padding:5px 11px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:48px 0 56px}
+.hero h1{font-size:clamp(34px,5.5vw,58px)}.hero p{color:var(--mu);font-size:17px;max-width:46ch;margin:18px 0 26px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:20px}
+.ledger{padding:0;overflow:hidden}.ledger .h{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--ln);background:var(--sub);font-weight:600;font-size:13px}
+.ledger .h div{padding:10px 16px}.ledger .h div+div{border-left:1px solid var(--ln)}
+.ledger .r{display:grid;grid-template-columns:1fr 1fr}.ledger .r div{padding:9px 16px;display:flex;justify-content:space-between}.ledger .r div+div{border-left:1px solid var(--ln)}
+.ledger .t{border-top:3px double var(--ink);font-weight:700}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.sec{padding:36px 0}.sec h2{font-size:30px;margin-bottom:8px}.sec>p{color:var(--mu);margin:0 0 22px}
+.price{display:flex;flex-direction:column;gap:6px}.price b{font:800 34px 'Bricolage Grotesque',sans-serif}.price.on{border-color:var(--pr);box-shadow:0 0 0 2px var(--pr)}
+.foot{border-top:1px solid var(--ln);padding:22px 0;color:var(--mu);font-size:13px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:30px}
+.login{max-width:400px;margin:8vh auto;display:grid;gap:14px}
+label{font-size:13px;font-weight:600;display:grid;gap:5px}
+input,select{background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:9px 11px;width:100%}
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+.side{background:var(--sf);border-right:1px solid var(--ln);padding:18px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.side a{padding:9px 12px;border-radius:8px;cursor:pointer;text-decoration:none;font-weight:500;color:var(--mu)}
+.side a.on{background:var(--sub);color:var(--ink);font-weight:600}.side .sp{flex:1}
+.main{padding:26px clamp(16px,3vw,36px);max-width:980px;width:100%}.main h2{font-size:28px;margin-bottom:4px}.main .sub{color:var(--mu);margin:0 0 20px}
+.drop{border:2px dashed var(--ln);border-radius:14px;padding:34px;text-align:center;cursor:pointer;background:var(--sf)}.drop:hover{border-color:var(--pr)}
+.f{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}.f .w{grid-column:span 2}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}.stats b{display:block;font:800 26px 'Bricolage Grotesque',sans-serif}.stats span{color:var(--mu);font-size:13px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:560px}th{text-align:left;font-size:13px;color:var(--mu);font-weight:600}th,td{padding:11px 10px;border-bottom:1px solid var(--ln)}
+.bd{font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--sub);white-space:nowrap}.bd.g{color:var(--gn)}.bd.r{color:var(--rd)}.bd.y{color:var(--ac)}
+.ok{padding:10px 14px;border-radius:10px;font-size:14px;margin:12px 0;background:var(--sub)}.ok.bad{border:1px solid var(--rd);color:var(--rd)}
+.lock{border:1px solid var(--rd);background:var(--sf);border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.mod{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px;z-index:9}.mod .card{max-width:380px;width:100%;display:grid;gap:12px}
+.tabs{display:none}
+.bar{background:var(--pr);color:var(--prt);padding:9px 16px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:14px;font-weight:500}
+.bar .btn{background:var(--prt);color:var(--pr);border-color:var(--prt);padding:4px 12px;font-size:13px}.bar .x{background:none;border:0;color:inherit;cursor:pointer;opacity:.8;font-size:18px;line-height:1}
+.dl ol{margin:0;padding-left:20px;display:grid;gap:6px}
+.im{width:100%;height:auto;display:block}.bg{fill:var(--sf);stroke:var(--ln);stroke-width:2}.ln{fill:var(--ln)}.pr{fill:var(--pr)}.ac{fill:var(--ac)}.ik{fill:var(--ink)}.sb{fill:var(--sub)}.pt{fill:var(--prt)}
+.flow{display:flex;align-items:center;gap:10px;margin-bottom:18px}.flow figure{margin:0;text-align:center;width:92px;font-size:12px;font-weight:600;color:var(--mu)}.flow .ar{flex:1;border-top:2px dashed var(--ln)}
+.meet{display:grid;grid-template-columns:150px 1fr;gap:28px;align-items:center}.meet ul{margin:12px 0 0;padding-left:18px;color:var(--mu);display:grid;gap:4px}
+@media(max-width:820px){.meet{grid-template-columns:96px 1fr;gap:16px}}
+.rv{display:flex;flex-direction:column;gap:12px}.rv q{quotes:none;font-size:15px}.rv .st{color:var(--ac);letter-spacing:2px}.rv .who{display:flex;align-items:center;gap:10px;margin-top:auto}.rv .av{width:38px;height:38px;border-radius:50%;background:var(--pr);color:var(--prt);display:grid;place-items:center;font-weight:700}.rv small{color:var(--mu);display:block}
+.sum{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:18px}.sum b{font:800 28px 'Bricolage Grotesque',sans-serif;display:block}.sum span{color:var(--mu);font-size:13px}
+@media(max-width:820px){.hero{grid-template-columns:1fr}.grid3{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.shell{grid-template-columns:1fr}.side{display:none}.shell{align-content:start}.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;background:var(--sf);border-bottom:1px solid var(--ln);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}.tabs a{white-space:nowrap;padding:7px 13px;border-radius:99px;cursor:pointer;font-weight:600;font-size:14px}.tabs a.on{background:var(--pr);color:var(--prt)}.f{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:no-preference){.mod .card{animation:pop .18s ease}@keyframes pop{from{transform:scale(.96);opacity:0}}}
+.steps,.g6{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.g6{gap:16px}
+.sp button{background:none;border:0;font-size:30px;line-height:1;cursor:pointer;color:var(--ln);padding:0 2px}.sp button.on{color:var(--ac)}
+.rf{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rf .w{grid-column:1/-1}
+textarea{background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:9px 11px;width:100%;font:inherit;color:inherit;min-height:84px;resize:vertical}
+.cta{background:var(--pr);color:var(--prt);border-radius:18px;padding:48px 24px;text-align:center}.cta h2{font-size:clamp(26px,4vw,38px)}.cta .btn{color:var(--ink)}.cta .btn.p{background:var(--prt);color:var(--pr);border-color:var(--prt)}
+@media(max-width:820px){.steps,.g6,.rf{grid-template-columns:1fr}.nav .row{flex-wrap:nowrap;gap:6px}.nav .row .btn{padding:7px 11px;font-size:13px}.nav .row .btn:nth-child(2),.nav .row .btn:nth-child(3){display:none}.hero{padding:28px 0 36px}.ledger .h div,.ledger .r div{padding:8px 10px;font-size:12.5px;gap:6px}.cta{padding:36px 18px}.cta .row .btn{flex:1}.bar{font-size:13px;padding:8px 12px;gap:8px}}
+.fab{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:grid;gap:10px;z-index:8}.fab a{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;cursor:pointer;box-shadow:0 3px 10px #0004}.fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2}.g5{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),inr=n=>'₹'+Number(n||0).toLocaleString('en-IN');
+const S={pub:{packs:[],contact:{},reviews:[]},d:null,bill:null,tab:'',msg:'',busy:false,pack:''};
+const store=sessionStorage,route=()=>location.hash.slice(1)||'home',go=r=>{location.hash=r};
+async function api(p,body){const h={};if(store.t)h.authorization='Bearer '+store.t;let o={headers:h};
+ if(body){o.method='POST';if(body instanceof FormData)o.body=body;else{h['content-type']='application/json';o.body=JSON.stringify(body)}}
+ const r=await fetch('/api/'+p,o),j=await r.json().catch(()=>({}));
+ if(!r.ok){if(r.status==401&&p!='login'){store.removeItem('t');go('login')}throw Error(typeof j.detail=='string'?j.detail:'Kuch gadbad hui, dobara try karein.')}return j}
+const run=async f=>{try{await f()}catch(e){alert(e.message)}};
+const logo='<div class="logo" onclick="go(\'home\')"><i>L</i>LedgerSync</div>';
+const nav=()=>`<div class="nav">${logo}<div class="row"><button class="btn" onclick="go('pricing')">Pricing</button><button class="btn p" onclick="go('login')">Login</button></div></div>`;
+const foot='<div class="foot"><span>© 2026 LedgerSync. Designed &amp; developed by <b>Nexwork Tech</b></span><span>Works with TallyPrime</span></div>';
+const val=f=>Object.fromEntries(new FormData(f));
+const packs=btn=>`<div class="g5">${S.pub.packs.map(p=>`<div class="card price"><h3>${p.bills} bills</h3><b>${inr(p.price)}</b><span style="color:var(--mu)">${inr(Math.round(p.price/p.bills*100)/100)} per bill</span><button class="btn p" onclick="${btn}(${p.bills},${p.price})">${btn=='want'?'Request bhejein':'Recharge maangein'}</button></div>`).join('')}</div>`;
+function want(b,p){S.pack=b?`${b} bills - ₹${p}`:'';go('contact')}
+const reqForm=()=>`<div class="card"><h3>License ke liye request bhejein</h3><p style="color:var(--mu)">Admin aapse sampark karke license key dega.</p><form class="rf" onsubmit="sendReq(event)"><label>Naam<input name="name" required></label><label>Business<input name="business"></label><label>Phone / WhatsApp<input name="phone" type="tel"></label><label>Email<input name="email" type="email"></label><label class="w">Pack<input name="pack" value="${esc(S.pack)}"></label><label class="w">Message<textarea name="message"></textarea></label><div class="w"><button class="btn p">Request bhejein</button></div></form></div>`;
+function sendReq(e){e.preventDefault();const f=e.target;run(async()=>{await api('request',val(f));f.reset();alert('Request mil gayi. Admin jald sampark karega.')})}
+function sendRv(e){e.preventDefault();const f=e.target;run(async()=>{await api('review',val(f));f.reset();alert('Shukriya! Approval ke baad dikhega.')})}
+function home(){const R=S.pub.reviews;return `<div class="wrap">${nav()}<div class="sec"><h2 style="font-size:clamp(32px,5.5vw,54px);max-width:18ch">Bill ki photo daalo, Tally mein voucher pao.</h2><p>AI bill padhta hai, aap ek baar check karte ho, purchase voucher TallyPrime mein chala jata hai.</p><div class="row"><button class="btn p" onclick="want()">License maangein</button><button class="btn" onclick="go('login')">Login</button></div></div>
+<div class="sec steps">${[['Bill upload karo','Phone ya computer se photo ya PDF.'],['Details check karo','Supplier, GSTIN, GST aur total bhare hue milte hain.'],['Tally mein post','Tally PC ka Connector voucher bana deta hai.']].map((x,i)=>`<div class="card"><h3>${i+1}. ${x[0]}</h3><p style="color:var(--mu)">${x[1]}</p></div>`).join('')}</div>
+<div class="sec"><h2>Pricing</h2><p>Jitne bill, utna paisa.</p>${packs('want')}</div>
+${R.length?`<div class="sec grid3">${R.map(r=>`<div class="card"><b style="color:var(--ac)">${'★'.repeat(r.rating)}</b><p>${esc(r.text)}</p><b>${esc(r.name)}</b></div>`).join('')}</div>`:''}
+<div class="sec"><div class="card"><h3>Apna review likhein</h3><form class="rf" onsubmit="sendRv(event)"><label>Naam<input name="name" required></label><label>Rating<select name="rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label><label class="w">Review<textarea name="text" required></textarea></label><div><button class="btn p">Review bhejein</button></div></form></div></div>${foot}</div>`}
+const pricing=()=>`<div class="wrap">${nav()}<div class="sec"><h2>Bill packs</h2><p>1 naya bill padhna = 1 credit. Same file dobara upload free. Fail hone par credit nahi kat-ta.</p>${packs('want')}</div>${foot}</div>`;
+const contact=()=>`<div class="wrap">${nav()}<div class="sec">${reqForm()}</div>${foot}</div>`;
+const login=()=>`<div class="wrap">${nav()}<form class="card login" onsubmit="doLogin(event,'app')"><h2>Client login</h2><label>License key<input name="key" required placeholder="TLY-XXXXX-XXXXX"></label><button class="btn p">Workspace kholein</button><a href="#contact">License nahi hai? Request bhejein</a></form><form class="card login" onsubmit="doLogin(event,'admin')"><h3>Admin</h3><label>Password<input name="password" type="password" required></label><button class="btn">Admin login</button></form>${foot}</div>`;
+function doLogin(e,to){e.preventDefault();const b=val(e.target);run(async()=>{store.t=(await api('login',b)).token;S.d=S.bill=null;S.tab='';go(to)})}
+const logout=()=>{store.removeItem('t');S.d=S.bill=null;go('home')};
+const shell=(title,tabs,body)=>{const l=tabs.map(([k,t])=>`<a class="${S.tab==k?'on':''}" onclick="S.tab='${k}';R()">${t}</a>`).join('')+'<a onclick="logout()">Logout</a>';return `<div class="shell"><aside class="side">${logo}<small>${esc(title)}</small>${l}</aside><div class="tabs">${l}</div><main class="main">${body}</main></div>`};
+const table=(h,rows)=>`<div class="card tw"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.join('')||`<tr><td colspan="${h.length}">Abhi kuch nahi hai.</td></tr>`}</table></div>`;
+const FIELDS={supplier_name:'Supplier',supplier_gstin:'GSTIN',invoice_no:'Invoice no',invoice_date:'Date (YYYYMMDD)',taxable_value:'Taxable',cgst:'CGST',sgst:'SGST',igst:'IGST',round_off:'Round off',grand_total:'Total'};
+function client(){const d=S.d;S.tab||='upload';let b='';
+ if(S.tab=='upload')b=`<h2>Bill upload</h2><p class="sub">Bacha hua credit: <b>${d.credits} bills</b></p><label class="drop" style="display:block"><input type="file" hidden accept=".pdf,.jpg,.jpeg,.png" onchange="upload(this.files[0])" ${S.busy?'disabled':''}><b>${S.busy?'Bill padh rahe hain…':'Bill chunein (PDF, JPG, PNG)'}</b></label>${S.msg?`<div class="ok">${esc(S.msg)}</div>`:''}${S.bill?`<form class="card" onsubmit="commit(event)" oninput="keep(this)"><div class="f">${Object.entries(FIELDS).map(([k,t])=>`<label>${t}<input name="${k}" value="${esc(S.bill[k])}"></label>`).join('')}<label>Tally company (optional)<input name="target_company" value="${esc(S.bill.target_company)}"></label></div><label class="row"><input type="checkbox" name="edu" style="width:auto"> Tally Educational mode (date 1 tareekh ho jayegi)</label><label class="row"><input type="checkbox" name="allow_duplicate" style="width:auto"> Duplicate invoice allow karein</label><button class="btn p">Sync queue mein daalein</button></form>`:''}`;
+ if(S.tab=='bills')b=`<h2>Vouchers</h2><p class="sub">Tally PC par Connector chalu rakhein. <a href="/connector.zip">Connector download</a> <button class="btn sm" onclick="load()">Refresh</button></p>`+table(['Supplier','Invoice','Amount','Status',''],d.bills.map(x=>`<tr><td>${esc(x.supplier_name)}</td><td>${esc(x.invoice_no)}</td><td class="num">${inr(x.grand_total)}</td><td><span class="bd">${esc(x.status)}</span> ${esc(x.error)}</td><td>${x.status=='synced'?'':`${x.status=='error'?`<button class="btn sm" onclick="act('${x._id}','retry')">Retry</button> `:''}<button class="btn sm d" onclick="act('${x._id}','delete')">Delete</button>`}</td></tr>`));
+ if(S.tab=='recharge')b=`<h2>Recharge</h2><p class="sub">Pack chunein. Admin payment ke baad credit add karega.</p>${packs('recharge')}`;
+ return shell(d.name,[['upload','Upload'],['bills','Vouchers'],['recharge','Recharge']],b)}
+const keep=f=>Object.assign(S.bill,val(f));
+function upload(file){if(!file)return;run(async()=>{S.busy=true;S.msg='';S.bill=null;R();try{const f=new FormData();f.append('file',file);S.bill=await api('extract',f)}finally{S.busy=false;await load()}})}
+function commit(e){e.preventDefault();const b=val(e.target);run(async()=>{await api('commit',b);S.bill=null;S.msg='Queue mein add ho gaya.';await load()})}
+const act=(i,a)=>run(async()=>{await api(`bill/${i}/${a}`,{});await load()});
+const recharge=(b,p)=>run(async()=>{await api('recharge',{pack:`${b} bills - ₹${p}`});alert('Recharge request admin ko bhej di.')});
+const adm=(w,b)=>run(async()=>{const r=await api('admin/'+w,b);await load();return r});
+function mk(name,pack,request){const credits=prompt('Kitne bill credit dene hain?',parseInt(pack)||0);if(credits===null)return;run(async()=>{const r=await api('admin/client',{name,credits,request});await load();prompt('License ban gaya. Key copy karke client ko bhejein:',r.key)})}
+const add=i=>{const n=prompt('Kitne credit add karein? (ghatane ke liye minus)');if(n)adm('credits',{id:i,add:parseInt(n)||0})};
+function reply(i){const r=S.d.requests[i],m=encodeURIComponent(r.key?`Aapka LedgerSync license key: ${r.key}\nLogin: ${location.origin}/#login`:'Namaste, aapki LedgerSync request mil gayi hai.');let p=(r.phone||'').replace(/\D/g,'');if(p.length==10)p='91'+p;return (p?`<a href="https://wa.me/${p}?text=${m}" target="_blank" rel="noopener">WhatsApp</a> `:'')+(r.email?`<a href="mailto:${esc(r.email)}?subject=LedgerSync&body=${m}">Email</a>`:'')}
+function admin(){const d=S.d;S.tab||='requests';let b='';const n=d.requests.filter(r=>r.status=='new').length;
+ if(S.tab=='requests')b='<h2>Requests</h2>'+table(['Kaun','Contact','Pack / message','Action'],d.requests.map((r,i)=>`<tr><td>${esc(r.name)}<br><small>${esc(r.business||r.key)}</small></td><td>${esc(r.phone)}<br>${esc(r.email)}<br>${reply(i)}</td><td>${esc(r.pack)}<br><small>${esc(r.message)}</small></td><td>${r.status=='done'?'Ho gaya':`${r.key?'':`<button class="btn sm p" onclick="mk(S.d.requests[${i}].business||S.d.requests[${i}].name,S.d.requests[${i}].pack,'${r._id}')">License banao</button> `}<button class="btn sm" onclick="adm('request',{id:'${r._id}'})">Done</button>`}</td></tr>`));
+ if(S.tab=='clients')b=`<h2>Clients</h2><form class="card row" onsubmit="event.preventDefault();mk(this.n.value,0)"><input name="n" required placeholder="Business naam" style="flex:1"><button class="btn p">License banao</button></form>`+table(['Client','Key','Credits','Bills',''],d.clients.map(c=>`<tr><td>${esc(c.client_name)}</td><td class="num">${esc(c.license_key)}</td><td>${c.credits||0}</td><td>${c.bills}</td><td><button class="btn sm" onclick="add('${c._id}')">+ Credit</button> <button class="btn sm d" onclick="adm('status',{id:'${c._id}',on:${c.status!='active'}})">${c.status=='active'?'Suspend':'Activate'}</button></td></tr>`));
+ if(S.tab=='reviews')b='<h2>Reviews</h2>'+table(['Naam','Review','Action'],d.reviews.map(r=>`<tr><td>${esc(r.name)} (${r.rating}★)</td><td>${esc(r.text)}</td><td><button class="btn sm" onclick="adm('review',{id:'${r._id}',on:${r.status!='approved'}})">${r.status=='approved'?'Hide':'Approve'}</button> <button class="btn sm d" onclick="adm('review',{id:'${r._id}',delete:true})">Delete</button></td></tr>`));
+ if(S.tab=='settings')b=`<h2>Settings</h2><form class="card" onsubmit="save(event)"><div class="f">${['whatsapp','instagram','gmail'].map(k=>`<label>${k}<input name="${k}" value="${esc(d.contact[k])}"></label>`).join('')}</div><label>Packs (har line: bills=price)<textarea name="packs">${d.packs.map(p=>p.bills+'='+p.price).join('\n')}</textarea></label><button class="btn p">Save</button></form>`;
+ return shell('Admin',[['requests',`Requests (${n})`],['clients','Clients'],['reviews','Reviews'],['settings','Settings']],b)}
+function save(e){e.preventDefault();const b=val(e.target);b.packs=b.packs.split('\n').map(l=>l.split('=').map(Number)).filter(x=>x[0]>0&&x[1]>0).map(([bills,price])=>({bills,price}));run(async()=>{await api('admin/settings',b);S.pub=await api('public');await load();alert('Save ho gaya.')})}
+const ICONS={whatsapp:['#1faa53','<path d="M4 20l1.3-4A8 8 0 1 1 8 18.700z"/><path d="M9 9c0 3 3 6 6 6"/>'],instagram:['#c13584','<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7h.01"/>'],gmail:['#d93025','<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>']};
+function fab(){return `<div class="fab">${Object.entries(ICONS).map(([k,[c,p]])=>{const v=S.pub.contact[k];const u=v&&{whatsapp:`https://wa.me/${v.replace(/\D/g,'')}`,instagram:`https://ig.me/m/${encodeURIComponent(v.replace('@',''))}`,gmail:`mailto:${v}`}[k];return `<a style="background:${c}" aria-label="${k}" href="${u?esc(u):'#contact'}" ${u?'target="_blank" rel="noopener"':''}><svg viewBox="0 0 24 24">${p}</svg></a>`}).join('')}</div>`}
+function R(){const r=route(),priv=r=='app'||r=='admin';
+ $('#app').innerHTML=priv?(S.d?(r=='app'?client():admin()):'<div class="wrap">Loading…</div>'):({login,pricing,contact}[r]||home)()+fab()}
+async function load(){const r=route();if(r=='app'||r=='admin'){if(!store.t)return go('login');await run(async()=>{const d=await api(r=='app'?'me':'admin');if(route()==r)S.d=d})}R()}
+addEventListener('hashchange',()=>{S.d=null;S.tab='';R();load();scrollTo(0,0)});
+run(async()=>{S.pub=await api('public')}).then(()=>{R();load()});
+</script>
+</body>
+</html>
