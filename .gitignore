@@ -1,0 +1,8 @@
+.env
+__pycache__/
+pushed_invoices.json
+dist/
+build/
+*.spec
+sync_agent.py
+tally_sync_config.json
