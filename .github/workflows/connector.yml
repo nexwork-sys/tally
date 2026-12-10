@@ -1,0 +1,22 @@
+name: Build connector exe
+on:
+  workflow_dispatch:
+  push:
+    paths: ["connector/**", ".github/workflows/connector.yml"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --name LedgerSyncConnector --distpath static connector/tally_connector.py
+      - run: |
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add -f static/LedgerSyncConnector.exe
+          git commit -m "connector exe"
+          git push

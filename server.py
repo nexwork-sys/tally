@@ -248,6 +248,8 @@ def result(b: dict = Body(), c=Depends(agent)):
                            {"$set": {"status": "synced" if b.get("ok") else "error", "error": text(b, "error", 300), "synced_at": now()}})
     return {"ok": True}
 
-@app.get("/connector.zip")
+@app.get("/connector")
 def connector():
-    return FileResponse(ROOT / "static/connector.zip", filename="LedgerSync-Connector.zip")
+    exe = ROOT / "static/LedgerSyncConnector.exe"
+    f = exe if exe.exists() else ROOT / "static/connector.zip"
+    return FileResponse(f, filename=f.name)
