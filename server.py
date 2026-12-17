@@ -153,7 +153,7 @@ def extract(req: Request, file: UploadFile = File(), c=Depends(client)):
     except Exception as e:
         db.clients.update_one({"_id": c["_id"]}, {"$inc": {"credits": 1}})
         print("extract failed:", e)
-        raise HTTPException(502, "Bill padh nahi paye. Credit nahi kata.")
+        raise HTTPException(502, str(e)[:250] + chr(32) + "Bill padh nahi paye. Credit nahi kata.")
     db.reads.insert_one({"license_key": key, "hash": digest, "result": result})
     return result
 
