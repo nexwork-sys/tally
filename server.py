@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from bson import ObjectId
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request, HTTPException, UploadFile, File, Body, Depends
+from fastapi import FastAPI, Header, Request, HTTPException, UploadFile, File, Body, Depends
 from fastapi.responses import FileResponse
 from pymongo import MongoClient, ReturnDocument
 
@@ -116,7 +116,7 @@ def login(req: Request, b: dict = Body()):
 @app.get("/api/me")
 def me(c=Depends(client)):
     bills = db.invoices.find({"license_key": c["license_key"]}).sort("created_at", -1).limit(100)
-    return {"name": c.get("client_name"), "key": c["license_key"], "credits": c.get("credits", 0), "bills": [out(x) for x in bills]}
+    return {"name": c.get("client_name"), "key": c["license_key"], "credits": c.get("credits", 0), "online": time.time() - c.get("seen", 0) < 90, "tally_ok": c.get("tally_ok", False), "bills": [out(x) for x in bills]}
 
 def read_bill(data, mime):
     from google import genai
@@ -126,7 +126,7 @@ invoice_no, invoice_date (YYYYMMDD), taxable_value, cgst, sgst, igst, round_off,
 round_off covers discounts (negative) and freight (positive) so that taxable_value+cgst+sgst+igst+round_off=grand_total."""
     r = genai.Client(api_key=os.environ["GEMINI_API_KEY"]).models.generate_content(
         model=MODEL, contents=[types.Part.from_bytes(data=data, mime_type=mime), prompt],
-        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1))
+        config=types.GenerateContentConfig(response_mime_type="application/json")) 
     d = json.loads(r.text)
     n = {k: float(d.get(k) or 0) for k in ("taxable_value", "cgst", "sgst", "igst", "round_off", "grand_total")}
     if n["grand_total"] <= 0:
@@ -176,21 +176,42 @@ def commit(b: dict = Body(), c=Depends(client)):
     if b.get("edu"):
         date = date[:6] + "01"
     key = c["license_key"]
-    if inv != "NA" and not b.get("allow_duplicate") and db.invoices.find_one(
-            {"license_key": key, "invoice_no": inv, "supplier_name": {"$regex": f"^{re.escape(supplier)}$", "$options": "i"}}):
-        raise HTTPException(409, "Duplicate: ye invoice pehle se queue mein hai.")
-    db.invoices.insert_one({"license_key": key, "target_company": text(b, "target_company"), "supplier_name": supplier,
-                            "supplier_gstin": gstin, "invoice_no": inv, "tally_date": date, **n,
-                            "status": "pending", "created_at": now()})
+    old = db.invoices.find_one({"_id": oid(b["id"]), "license_key": key}) if b.get("id") else None
+    if b.get("id") and not old:
+        raise HTTPException(404, "Bill nahi mila.")
+    if old and old["status"] == "synced" and not old.get("vch_id"):
+        raise HTTPException(400, "Ye purana voucher hai, ise Tally mein hi badlein.")
+    dup = {"license_key": key, "invoice_no": inv, "supplier_name": {"$regex": f"^{re.escape(supplier)}$", "$options": "i"}}
+    if old:
+        dup["_id"] = {"$ne": old["_id"]}
+    if inv != "NA" and not b.get("allow_duplicate") and db.invoices.find_one(dup):
+        raise HTTPException(409, "Duplicate: ye invoice pehle se list mein hai.")
+    d = {"target_company": text(b, "target_company"), "supplier_name": supplier, "supplier_gstin": gstin,
+         "invoice_no": inv, "tally_date": date, **n, "status": "pending" if b.get("push") else "draft", "op": "", "error": ""}
+    if not old:
+        db.invoices.insert_one({"license_key": key, **d, "rev": 1, "created_at": now()})
+        return {"ok": True}
+    if old.get("vch_id"):
+        d["target_company"] = old.get("target_company", "")  # voucher usi company mein rahega
+    if not db.invoices.update_one({"_id": old["_id"], "status": {"$ne": "sending"}}, {"$set": d, "$inc": {"rev": 1}}).matched_count:
+        raise HTTPException(409, "Ye bill abhi Tally ja raha hai. Thodi der baad try karein.")
     return {"ok": True}
 
 @app.post("/api/bill/{i}/{action}")
 def bill_action(i: str, action: str, c=Depends(client)):
-    q = {"_id": oid(i), "license_key": c["license_key"], "status": {"$ne": "synced"}}
-    if action == "delete":
-        db.invoices.delete_one(q)
-    elif action == "retry":
+    q = {"_id": oid(i), "license_key": c["license_key"]}
+    x = db.invoices.find_one(q)
+    if not x:
+        raise HTTPException(404, "Bill nahi mila.")
+    if x["status"] == "sending":
+        raise HTTPException(409, "Ye bill abhi Tally ja raha hai. Thodi der baad try karein.")
+    q["status"] = x["status"]
+    if action == "push" and x["status"] != "synced":
         db.invoices.update_one(q, {"$set": {"status": "pending", "error": ""}})
+    elif action == "delete" and x.get("vch_id"):
+        db.invoices.update_one(q, {"$set": {"status": "pending", "op": "delete", "error": ""}, "$inc": {"rev": 1}})
+    elif action in ("delete", "forget"):
+        db.invoices.delete_one(q)
     return {"ok": True}
 
 @app.post("/api/recharge")
@@ -239,17 +260,39 @@ def admin_action(what: str, b: dict = Body()):
 
 # ---------- Tally connector ----------
 @app.get("/api/agent/pending")
-def pending(c=Depends(agent)):
-    return [out(x) for x in db.invoices.find({"license_key": c["license_key"], "status": "pending"}).limit(25)]
+def pending(c=Depends(agent), x_agent: str = Header(""), x_tally: str = Header("")):
+    if x_agent != "2":
+        raise HTTPException(426, "Purana connector hai. Website se naya download karein.")
+    db.clients.update_one({"_id": c["_id"]}, {"$set": {"seen": time.time(), "tally_ok": x_tally == "ok"}})
+    if x_tally != "ok":
+        return []
+    jobs = []
+    while len(jobs) < 10:
+        x = db.invoices.find_one_and_update(
+            {"license_key": c["license_key"], "$or": [{"status": "pending"}, {"status": "sending", "sent_at": {"$lt": time.time() - 180}}]},
+            {"$set": {"status": "sending", "sent_at": time.time()}}, return_document=ReturnDocument.AFTER)
+        if not x:
+            break
+        jobs.append(out(x))
+    return jobs
 
 @app.post("/api/agent/result")
 def result(b: dict = Body(), c=Depends(agent)):
-    db.invoices.update_one({"_id": oid(b.get("id")), "license_key": c["license_key"]},
-                           {"$set": {"status": "synced" if b.get("ok") else "error", "error": text(b, "error", 300), "synced_at": now()}})
+    q = {"_id": oid(b.get("id")), "license_key": c["license_key"]}
+    x = db.invoices.find_one(q)
+    if not x or x.get("rev", 0) != b.get("rev", 0):
+        return {"ok": True}
+    if b.get("ok") and x.get("op") == "delete":
+        db.invoices.delete_one(q)
+        return {"ok": True}
+    d = {"status": "synced" if b.get("ok") else "error", "error": text(b, "error", 300), "synced_at": now()}
+    if b.get("ok"):
+        d.update(vch_id=text(b, "vch_id", 20), synced_ref=x["invoice_no"], synced_party=x["supplier_name"], synced_date=x["tally_date"])
+    db.invoices.update_one(q, {"$set": d})
     return {"ok": True}
 
 @app.get("/connector")
 def connector():
-    exe = ROOT / "static/LedgerSyncConnector.exe"
+    exe = ROOT / "static/LedgerSyncConnector2.exe"
     f = exe if exe.exists() else ROOT / "static/connector.zip"
     return FileResponse(f, filename=f.name)

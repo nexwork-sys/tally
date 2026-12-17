@@ -13,10 +13,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install pyinstaller
-      - run: pyinstaller --onefile --name LedgerSyncConnector --distpath static connector/tally_connector.py
+      - run: pyinstaller --onefile --name LedgerSyncConnector2 --distpath static connector/tally_connector.py
       - run: |
           git config user.name github-actions
           git config user.email actions@github.com
-          git add -f static/LedgerSyncConnector.exe
+          git add -f static/LedgerSyncConnector2.exe
           git commit -m "connector exe"
           git push
