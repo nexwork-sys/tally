@@ -124,7 +124,7 @@ def read_bill(data, mime):
     prompt = """Extract this GST purchase invoice as JSON with keys supplier_name (seller, not buyer), supplier_gstin,
 invoice_no, invoice_date (YYYYMMDD), taxable_value, cgst, sgst, igst, round_off, grand_total (numbers).
 round_off covers discounts (negative) and freight (positive) so that taxable_value+cgst+sgst+igst+round_off=grand_total."""
-    r = genai.Client(api_key=os.environ["GEMINI_API_KEY"]).models.generate_content(
+    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"]) ; r = client.models.generate_content(
         model=MODEL, contents=[types.Part.from_bytes(data=data, mime_type=mime), prompt],
         config=types.GenerateContentConfig(response_mime_type="application/json")) 
     d = json.loads(r.text)
